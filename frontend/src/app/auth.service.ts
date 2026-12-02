@@ -11,7 +11,6 @@ export class AuthService {
     if (!environment.authEnabled) return;
     const authenticated = await this.keycloak.init({
       onLoad: 'check-sso',
-      pkceMethod: 'S256',
       checkLoginIframe: false
     });
     if (authenticated) this.profile = await this.keycloak.loadUserProfile();
