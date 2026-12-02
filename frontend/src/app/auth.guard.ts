@@ -1,17 +1,14 @@
-import { Injectable, Injector, inject } from '@angular/core';
+import { Injectable } from '@angular/core';
 import { CanActivate } from '@angular/router';
-import { MsalGuard } from '@azure/msal-angular';
-import { environment } from '../environments/environment';
+import { AuthService } from './auth.service';
 
 @Injectable({ providedIn: 'root' })
 export class AuthGuard implements CanActivate {
-  private injector = inject(Injector);
+  constructor(private readonly auth: AuthService) {}
 
-  canActivate(...args: Parameters<CanActivate['canActivate']>) {
-    if (!environment.authEnabled) {
-      return true;
-    }
-
-    return this.injector.get(MsalGuard).canActivate(...args);
+  canActivate(): boolean {
+    if (this.auth.authenticated) return true;
+    void this.auth.login();
+    return false;
   }
 }

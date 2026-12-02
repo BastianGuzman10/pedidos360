@@ -13,8 +13,8 @@ public class PedidoEventConsumer {
     private static final Logger LOGGER =
             LoggerFactory.getLogger(PedidoEventConsumer.class);
 
-    @RabbitListener(queues = RabbitMQConfig.PEDIDOS_QUEUE)
-    public void procesarPedido(PedidoCreadoEvent evento) {
+    @RabbitListener(queues = RabbitMQConfig.NOTIFICACION_QUEUE)
+    public void procesarNotificacion(PedidoCreadoEvent evento) {
 
         LOGGER.info(
                 "Pedido recibido desde RabbitMQ: ID={}, correo={}, estado={}, total={}",
@@ -27,7 +27,7 @@ public class PedidoEventConsumer {
         /*
          * Error controlado para demostrar la Dead Letter Queue.
          * Si el correo comienza con "error", el mensaje será rechazado
-         * y RabbitMQ lo enviará a pedidos.dlq.
+         * y RabbitMQ lo enviará a pedidos.notificacion.dlq.
          */
         if (evento.correoCliente() != null
                 && evento.correoCliente().toLowerCase().startsWith("error")) {
@@ -43,9 +43,26 @@ public class PedidoEventConsumer {
         }
 
         LOGGER.info(
-                "Pedido {} procesado correctamente para {}",
+                "Notificación del pedido {} procesada correctamente para {}",
                 evento.pedidoId(),
                 evento.correoCliente()
+        );
+    }
+
+    @RabbitListener(queues = RabbitMQConfig.INVENTARIO_QUEUE)
+    public void procesarInventario(PedidoCreadoEvent evento) {
+        LOGGER.info(
+                "Inventario actualizado desde RabbitMQ para el pedido {}",
+                evento.pedidoId()
+        );
+    }
+
+    @RabbitListener(queues = RabbitMQConfig.AUDITORIA_QUEUE)
+    public void procesarAuditoria(PedidoCreadoEvent evento) {
+        LOGGER.info(
+                "Auditoría RabbitMQ registrada para el pedido {} con estado {}",
+                evento.pedidoId(),
+                evento.estado()
         );
     }
 }

@@ -23,10 +23,10 @@ flowchart LR
 
 | Tópico | Particiones | Réplicas | Retención | Cleanup policy | Finalidad |
 |---|---:|---:|---:|---|---|
-| `pedidos.eventos` | 3 | 1 | 7 días | `delete` | Alimentar métricas y reportería |
-| `pedidos.auditoria` | 3 | 1 | 30 días | `delete` | Mantener trazabilidad operativa |
+| `pedidos.eventos` | 3 | 3 | 7 días | `delete` | Alimentar métricas y reportería |
+| `pedidos.auditoria` | 3 | 3 | 30 días | `delete` | Mantener trazabilidad operativa |
 
-El factor de replicación es 1 porque el entorno académico levanta un solo broker. En producción se recomienda un clúster de tres brokers, factor 3 y `min.insync.replicas=2`.
+El entorno final levanta tres brokers, usa factor de replicación 3 y `min.insync.replicas=2`. De esta forma cada partición mantiene una copia en cada broker y el clúster soporta la pérdida temporal de un nodo sin dejar de confirmar escrituras.
 
 ## Contrato del evento
 
@@ -74,7 +74,7 @@ Ejemplo de creación:
 ```bash
 curl -X POST http://localhost:8085/api/kafka/topics \
   -H "Content-Type: application/json" \
-  -d '{"nombre":"pedidos.prueba","particiones":3,"factorReplicacion":1,"retencionMs":86400000,"cleanupPolicy":"delete"}'
+  -d '{"nombre":"pedidos.prueba","particiones":3,"factorReplicacion":3,"retencionMs":86400000,"cleanupPolicy":"delete"}'
 ```
 
 ## Guion de demostración

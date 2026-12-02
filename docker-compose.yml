@@ -6,7 +6,6 @@ services:
     ports:
       - "8080:8080"
     environment:
-      SPRING_PROFILES_ACTIVE: local
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/pedidos360
       SPRING_DATASOURCE_USERNAME: pedidos360
       SPRING_DATASOURCE_PASSWORD: pedidos360_local_only
@@ -17,22 +16,50 @@ services:
       SPRING_RABBITMQ_USERNAME: pedidos360
       SPRING_RABBITMQ_PASSWORD: pedidos360_rabbit_local
 
-      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092,kafka-2:29092,kafka-3:29092
       KAFKA_PEDIDOS_TOPIC: pedidos.eventos
       KAFKA_AUDITORIA_TOPIC: pedidos.auditoria
 
-      AUTH_ENABLED: ${AUTH_ENABLED:-false}
-      OAUTH2_ISSUER_URI: ${OAUTH2_ISSUER_URI:-}
-      OAUTH2_AUDIENCE: ${OAUTH2_AUDIENCE:-PLACEHOLDER_API_CLIENT_ID}
+      AUTH_ENABLED: "true"
+      OAUTH2_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8088}/realms/pedidos360
+      OAUTH2_JWK_SET_URI: http://keycloak:8080/realms/pedidos360/protocol/openid-connect/certs
+      OAUTH2_AUDIENCE: pedidos360-api
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200,http://localhost:8081}
+      JAVA_TOOL_OPTIONS: -Xms128m -Xmx256m
 
     depends_on:
       postgres:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      rabbitmq-2:
+        condition: service_healthy
       kafka:
         condition: service_healthy
+      kafka-2:
+        condition: service_healthy
+      kafka-3:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+
+
+  api-gateway-service:
+    build: ./api-gateway-service
+    restart: unless-stopped
+    ports:
+      - "8087:8087"
+    environment:
+      BACKEND_URL: http://backend:8080
+      OIDC_ISSUER: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8088}/realms/pedidos360
+      OIDC_JWK_SET_URI: http://keycloak:8080/realms/pedidos360/protocol/openid-connect/certs
+      OIDC_AUDIENCE: pedidos360-api
+      JAVA_TOOL_OPTIONS: -Xms96m -Xmx192m
+    depends_on:
+      backend:
+        condition: service_started
+      keycloak:
+        condition: service_started
 
 
   notification-service:
@@ -45,8 +72,11 @@ services:
       SPRING_RABBITMQ_PORT: 5672
       SPRING_RABBITMQ_USERNAME: pedidos360
       SPRING_RABBITMQ_PASSWORD: pedidos360_rabbit_local
+      JAVA_TOOL_OPTIONS: -Xms64m -Xmx160m
     depends_on:
       rabbitmq:
+        condition: service_healthy
+      rabbitmq-2:
         condition: service_healthy
 
 
@@ -56,11 +86,16 @@ services:
     ports:
       - "8083:8083"
     environment:
-      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092,kafka-2:29092,kafka-3:29092
       KAFKA_PEDIDOS_TOPIC: pedidos.eventos
       KAFKA_REPORTING_GROUP: pedidos-reporteria
+      JAVA_TOOL_OPTIONS: -Xms64m -Xmx160m
     depends_on:
       kafka:
+        condition: service_healthy
+      kafka-2:
+        condition: service_healthy
+      kafka-3:
         condition: service_healthy
 
 
@@ -70,11 +105,16 @@ services:
     ports:
       - "8084:8084"
     environment:
-      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092,kafka-2:29092,kafka-3:29092
       KAFKA_AUDITORIA_TOPIC: pedidos.auditoria
       KAFKA_AUDIT_GROUP: pedidos-auditoria
+      JAVA_TOOL_OPTIONS: -Xms64m -Xmx160m
     depends_on:
       kafka:
+        condition: service_healthy
+      kafka-2:
+        condition: service_healthy
+      kafka-3:
         condition: service_healthy
 
 
@@ -84,9 +124,14 @@ services:
     ports:
       - "8085:8085"
     environment:
-      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092,kafka-2:29092,kafka-3:29092
+      JAVA_TOOL_OPTIONS: -Xms64m -Xmx160m
     depends_on:
       kafka:
+        condition: service_healthy
+      kafka-2:
+        condition: service_healthy
+      kafka-3:
         condition: service_healthy
 
 
@@ -104,8 +149,25 @@ services:
       retries: 10
 
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0.7
+    restart: unless-stopped
+    command: start-dev --import-realm
+    ports:
+      - "8088:8080"
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: pedidos360_admin_local
+      KC_HEALTH_ENABLED: "true"
+      KC_HOSTNAME_STRICT: "false"
+      JAVA_OPTS_APPEND: -Xms128m -Xmx384m
+    volumes:
+      - ./keycloak/pedidos360-realm.json:/opt/keycloak/data/import/pedidos360-realm.json:ro
+
+
   rabbitmq:
     image: rabbitmq:4-management
+    hostname: rabbitmq
     restart: unless-stopped
     ports:
       - "5672:5672"
@@ -113,6 +175,8 @@ services:
     environment:
       RABBITMQ_DEFAULT_USER: pedidos360
       RABBITMQ_DEFAULT_PASS: pedidos360_rabbit_local
+      RABBITMQ_ERLANG_COOKIE: pedidos360-cluster-cookie
+      RABBITMQ_NODENAME: rabbit@rabbitmq
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
@@ -122,12 +186,55 @@ services:
       - rabbitmq_data:/var/lib/rabbitmq
 
 
+  rabbitmq-2:
+    image: rabbitmq:4-management
+    hostname: rabbitmq-2
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: pedidos360
+      RABBITMQ_DEFAULT_PASS: pedidos360_rabbit_local
+      RABBITMQ_ERLANG_COOKIE: pedidos360-cluster-cookie
+      RABBITMQ_NODENAME: rabbit@rabbitmq-2
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+    volumes:
+      - rabbitmq2_data:/var/lib/rabbitmq
+
+
+  rabbitmq-cluster-init:
+    image: rabbitmq:4-management
+    hostname: rabbitmq-cluster-init
+    restart: "no"
+    environment:
+      RABBITMQ_ERLANG_COOKIE: pedidos360-cluster-cookie
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      rabbitmq-2:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        rabbitmqctl -n rabbit@rabbitmq-2 stop_app
+        rabbitmqctl -n rabbit@rabbitmq-2 reset
+        rabbitmqctl -n rabbit@rabbitmq-2 join_cluster rabbit@rabbitmq
+        rabbitmqctl -n rabbit@rabbitmq-2 start_app
+        rabbitmqctl -n rabbit@rabbitmq cluster_status
+
+
   zookeeper:
     image: confluentinc/cp-zookeeper:7.7.1
     restart: unless-stopped
     environment:
       ZOOKEEPER_CLIENT_PORT: 2181
       ZOOKEEPER_TICK_TIME: 2000
+      KAFKA_HEAP_OPTS: -Xms64m -Xmx128m
     healthcheck:
       test: ["CMD-SHELL", "echo srvr | nc localhost 2181 | grep Zookeeper"]
       interval: 10s
@@ -146,16 +253,74 @@ services:
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
       KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:9092
       KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
-      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
-      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_MIN_INSYNC_REPLICAS: 2
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
       KAFKA_DELETE_TOPIC_ENABLE: "true"
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx384m
     depends_on:
       zookeeper:
         condition: service_healthy
     volumes:
       - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-topics --bootstrap-server localhost:29092 --list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 15
+
+
+  kafka-2:
+    image: confluentinc/cp-kafka:7.7.1
+    restart: unless-stopped
+    environment:
+      KAFKA_BROKER_ID: 2
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-2:29092
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_DELETE_TOPIC_ENABLE: "true"
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx384m
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+    volumes:
+      - kafka2_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-topics --bootstrap-server localhost:29092 --list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 15
+
+
+  kafka-3:
+    image: confluentinc/cp-kafka:7.7.1
+    restart: unless-stopped
+    environment:
+      KAFKA_BROKER_ID: 3
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-3:29092
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_DELETE_TOPIC_ENABLE: "true"
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx384m
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+    volumes:
+      - kafka3_data:/var/lib/kafka/data
     healthcheck:
       test: ["CMD-SHELL", "kafka-topics --bootstrap-server localhost:29092 --list >/dev/null 2>&1"]
       interval: 10s
@@ -170,10 +335,15 @@ services:
       - "8086:8080"
     environment:
       KAFKA_CLUSTERS_0_NAME: pedidos360
-      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092,kafka-2:29092,kafka-3:29092
       KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper:2181
+      JAVA_OPTS: -Xms64m -Xmx256m
     depends_on:
       kafka:
+        condition: service_healthy
+      kafka-2:
+        condition: service_healthy
+      kafka-3:
         condition: service_healthy
 
 
@@ -186,9 +356,12 @@ services:
     ports:
       - "8081:80"
     depends_on:
-      - backend
+      - api-gateway-service
 
 
 volumes:
   rabbitmq_data:
+  rabbitmq2_data:
   kafka_data:
+  kafka2_data:
+  kafka3_data:

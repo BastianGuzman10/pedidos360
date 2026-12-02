@@ -1,12 +1,12 @@
+const host = typeof window === 'undefined' ? 'localhost' : window.location.hostname;
+
 export const environment = {
   production: false,
-  authEnabled: false,
+  authEnabled: true,
   apiUrl: '/api',
-  msal: {
-    clientId: 'PLACEHOLDER_FRONTEND_CLIENT_ID',
-    authority: 'https://login.microsoftonline.com/PLACEHOLDER_TENANT_ID',
-    knownAuthorities: [] as string[],
-    redirectUri: 'http://localhost:4200/',
-    apiScope: 'api://PLACEHOLDER_API_CLIENT_ID/access_as_user'
+  keycloak: {
+    url: `http://${host}:8088`,
+    realm: 'pedidos360',
+    clientId: 'pedidos360-frontend'
   }
 };

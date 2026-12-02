@@ -1,0 +1,25 @@
+server:
+  port: 8087
+
+spring:
+  application:
+    name: pedidos360-api-gateway
+  cloud:
+    gateway:
+      routes:
+        - id: pedidos360-backend
+          uri: ${BACKEND_URL:http://backend:8080}
+          predicates:
+            - Path=/api/**
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+
+app:
+  security:
+    issuer-uri: ${OIDC_ISSUER:http://localhost:8088/realms/pedidos360}
+    jwk-set-uri: ${OIDC_JWK_SET_URI:http://keycloak:8080/realms/pedidos360/protocol/openid-connect/certs}
+    audience: ${OIDC_AUDIENCE:pedidos360-api}

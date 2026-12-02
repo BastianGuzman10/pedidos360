@@ -1,0 +1,51 @@
+{
+  "realm": "pedidos360",
+  "enabled": true,
+  "displayName": "Pedidos360 IDaaS",
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "clients": [
+    {
+      "clientId": "pedidos360-frontend",
+      "name": "Pedidos360 Frontend",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": ["*"],
+      "webOrigins": ["*"],
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "name": "pedidos360-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "pedidos360-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "bastian",
+      "email": "ba.guzmanb@duocuc.cl",
+      "firstName": "Bastian",
+      "lastName": "Guzmán",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Pedidos360.2026!",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

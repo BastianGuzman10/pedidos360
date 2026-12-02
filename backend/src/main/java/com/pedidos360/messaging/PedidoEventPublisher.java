@@ -36,8 +36,13 @@ public class PedidoEventPublisher {
 
         try {
             rabbitTemplate.convertAndSend(
-                    RabbitMQConfig.PEDIDOS_EXCHANGE,
-                    RabbitMQConfig.PEDIDOS_ROUTING_KEY,
+                    RabbitMQConfig.DIRECT_EXCHANGE,
+                    RabbitMQConfig.PEDIDO_CREADO_KEY,
+                    evento
+            );
+            rabbitTemplate.convertAndSend(
+                    RabbitMQConfig.TOPIC_EXCHANGE,
+                    RabbitMQConfig.PEDIDO_CREADO_KEY,
                     evento
             );
 

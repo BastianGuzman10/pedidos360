@@ -7,9 +7,9 @@
   </nav>
   <div class="account">
     <span *ngIf="!authEnabled">Modo local</span>
-    <span *ngIf="authEnabled && account">{{ account.name || account.username }}</span>
-    <button *ngIf="authEnabled && !account" class="primary" (click)="login()">Iniciar sesión</button>
-    <button *ngIf="authEnabled && account" class="logout" (click)="logout()">Salir</button>
+    <span *ngIf="authEnabled && auth.authenticated">{{ auth.accountName }}</span>
+    <button *ngIf="authEnabled && !auth.authenticated" class="primary" (click)="login()">Iniciar sesión</button>
+    <button *ngIf="authEnabled && auth.authenticated" class="logout" (click)="logout()">Salir</button>
   </div>
 </header>
 

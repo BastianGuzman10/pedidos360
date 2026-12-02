@@ -15,7 +15,7 @@ public class KafkaConfig {
     NewTopic pedidosTopic(@Value("${app.kafka.pedidos-topic}") String name) {
         return TopicBuilder.name(name)
                 .partitions(3)
-                .replicas(1)
+                .replicas(3)
                 .config("cleanup.policy", "delete")
                 .config("retention.ms", String.valueOf(Duration.ofDays(7).toMillis()))
                 .build();
@@ -25,7 +25,7 @@ public class KafkaConfig {
     NewTopic auditoriaTopic(@Value("${app.kafka.auditoria-topic}") String name) {
         return TopicBuilder.name(name)
                 .partitions(3)
-                .replicas(1)
+                .replicas(3)
                 .config("cleanup.policy", "delete")
                 .config("retention.ms", String.valueOf(Duration.ofDays(30).toMillis()))
                 .build();

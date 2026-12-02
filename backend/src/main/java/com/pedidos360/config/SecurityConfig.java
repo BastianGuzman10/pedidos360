@@ -26,6 +26,7 @@ import java.util.Arrays;
 @ConditionalOnProperty(name = "app.security.enabled", havingValue = "true", matchIfMissing = true)
 public class SecurityConfig {
     @Value("${app.security.issuer-uri:}") private String issuer;
+    @Value("${app.security.jwk-set-uri:}") private String jwkSetUri;
     @Value("${app.security.audience:PLACEHOLDER_API_CLIENT_ID}") private String audience;
     @Value("${app.cors.allowed-origins:http://localhost:4200}") private String allowedOrigins;
 
@@ -36,7 +37,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/api/health", "/actuator/health").permitAll()
                 .requestMatchers("/h2-console/**").denyAll()
-                .requestMatchers("/api/productos/**", "/api/pedidos/**").hasAuthority("SCOPE_access_as_user")
+                .requestMatchers("/api/productos/**", "/api/pedidos/**").authenticated()
                 .anyRequest().denyAll())
             .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));
         return http.build();
@@ -47,7 +48,9 @@ public class SecurityConfig {
         if (issuer == null || issuer.isBlank() || issuer.contains("PLACEHOLDER")) {
             throw new IllegalStateException("OAUTH2_ISSUER_URI es obligatorio cuando AUTH_ENABLED=true");
         }
-        NimbusJwtDecoder decoder = JwtDecoders.fromIssuerLocation(issuer);
+        NimbusJwtDecoder decoder = jwkSetUri == null || jwkSetUri.isBlank()
+                ? JwtDecoders.fromIssuerLocation(issuer)
+                : NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
         OAuth2TokenValidator<Jwt> issuerValidator = JwtValidators.createDefaultWithIssuer(issuer);
         OAuth2TokenValidator<Jwt> audienceValidator = jwt -> jwt.getAudience().contains(audience) ? OAuth2TokenValidatorResult.success() : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "The required audience is missing", null));
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(issuerValidator, audienceValidator));
